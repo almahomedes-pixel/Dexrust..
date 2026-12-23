@@ -1,0 +1,36 @@
+name: Compilar APK
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: unzip -q DeXRust-corregido.zip
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: SDK y NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;27.2.12479018" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Rust
+        run: |
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+      - name: Pruebas
+        working-directory: DeXRust-Local/dexrust-core
+        run: cargo test
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.9'
+      - name: APK
+        working-directory: DeXRust-Local
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DeXRust-debug
+          path: DeXRust-Local/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
